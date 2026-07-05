@@ -1,20 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// 主题模式 Provider
-final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
+/// 主题模式 Provider — 持久化到 SharedPreferences
+final themeModeProvider =
+    StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
   return ThemeModeNotifier();
 });
 
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
-  ThemeModeNotifier() : super(ThemeMode.system);
+  static const _key = 'theme_mode';
 
-  void setTheme(ThemeMode mode) {
+  ThemeModeNotifier() : super(ThemeMode.system) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final index = prefs.getInt(_key);
+      if (index != null && index >= 0 && index < ThemeMode.values.length) {
+        state = ThemeMode.values[index];
+      }
+    } catch (_) {
+      // 读取失败，使用默认值
+    }
+  }
+
+  Future<void> setTheme(ThemeMode mode) async {
     state = mode;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_key, mode.index);
+    } catch (_) {
+      // 持久化失败，仅内存生效
+    }
   }
 
   void toggleTheme() {
-    state = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    setTheme(state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
   }
 }
 
@@ -37,12 +61,63 @@ extension FontSizeOptionX on FontSizeOption {
       };
 }
 
-/// 字体大小 Provider
-final fontSizeProvider = StateProvider<FontSizeOption>((ref) {
-  return FontSizeOption.normal;
+/// 字体大小 Provider — 持久化
+final fontSizeProvider =
+    StateNotifierProvider<FontSizeNotifier, FontSizeOption>((ref) {
+  return FontSizeNotifier();
 });
 
-/// 记录提醒开关 Provider
-final notificationEnabledProvider = StateProvider<bool>((ref) {
-  return true;
+class FontSizeNotifier extends StateNotifier<FontSizeOption> {
+  static const _key = 'font_size';
+
+  FontSizeNotifier() : super(FontSizeOption.normal) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final index = prefs.getInt(_key);
+      if (index != null && index >= 0 && index < FontSizeOption.values.length) {
+        state = FontSizeOption.values[index];
+      }
+    } catch (_) {}
+  }
+
+  Future<void> set(FontSizeOption option) async {
+    state = option;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_key, option.index);
+    } catch (_) {}
+  }
+}
+
+/// 记录提醒开关 Provider — 持久化
+final notificationEnabledProvider =
+    StateNotifierProvider<NotificationEnabledNotifier, bool>((ref) {
+  return NotificationEnabledNotifier();
 });
+
+class NotificationEnabledNotifier extends StateNotifier<bool> {
+  static const _key = 'notification_enabled';
+
+  NotificationEnabledNotifier() : super(true) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      state = prefs.getBool(_key) ?? true;
+    } catch (_) {}
+  }
+
+  Future<void> set(bool value) async {
+    state = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_key, value);
+    } catch (_) {}
+  }
+}

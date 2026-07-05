@@ -15,14 +15,15 @@ class ItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return GestureDetector(
       onTap: () => context.push(AppRoutes.itemDetailPath(item.id)),
       child: Container(
         decoration: BoxDecoration(
-          color: AppTheme.surface,
+          color: colors.surface,
           borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          border: Border.all(color: AppTheme.borderLight),
-          boxShadow: AppTheme.shadowSoft,
+          border: Border.all(color: colors.borderLight),
+          boxShadow: AppTheme.shadowSoft(context),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -50,10 +51,10 @@ class ItemCard extends StatelessWidget {
                   // 名称
                   Text(
                     item.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
+                      color: colors.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -65,15 +66,15 @@ class ItemCard extends StatelessWidget {
                       Icon(
                         Icons.location_on,
                         size: 11,
-                        color: AppTheme.textSecondary,
+                        color: colors.textSecondary,
                       ),
                       const SizedBox(width: 3),
                       Expanded(
                         child: Text(
                           item.location,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppTheme.textSecondary,
+                            color: colors.textSecondary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -85,10 +86,10 @@ class ItemCard extends StatelessWidget {
                   // 时间
                   Text(
                     item.formattedDate,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
-                      color: AppTheme.textTertiary,
+                      color: colors.textTertiary,
                     ),
                   ),
                 ],

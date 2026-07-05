@@ -10,6 +10,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingXl),
@@ -20,7 +21,7 @@ class EmptyState extends StatelessWidget {
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: AppTheme.primarySoft,
+                color: colors.primarySoft,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -30,20 +31,20 @@ class EmptyState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppTheme.spacingLg),
-            const Text(
+            Text(
               '还没有记录任何物品',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: AppTheme.spacingSm),
-            const Text(
+            Text(
               '点击下方相机按钮，拍照记录你的第一个物品',
               style: TextStyle(
                 fontSize: 14,
-                color: AppTheme.textSecondary,
+                color: colors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),

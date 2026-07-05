@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../providers/item_provider.dart';
+import '../providers/user_profile_provider.dart';
 import '../widgets/item_card.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/app_svg_icons.dart';
 import '../../config/theme.dart';
 import '../../domain/entities/item.dart';
 
@@ -23,10 +28,11 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     final itemsAsync = ref.watch(itemListProvider);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -65,7 +71,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
                 error: (error, _) => Center(
                   child: Text('加载失败: $error',
-                      style: const TextStyle(color: AppTheme.textSecondary)),
+                      style: TextStyle(color: colors.textSecondary)),
                 ),
               ),
             ),
@@ -77,8 +83,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 头部：问候 + 标题 + 头像
   Widget _buildHeader() {
+    final colors = AppTheme.of(context);
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? '早上好' : (hour < 18 ? '下午好' : '晚上好');
+    final profile = ref.watch(userProfileProvider);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -88,53 +96,81 @@ class _HomePageState extends ConsumerState<HomePage> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '$greeting，江顺 👋',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textSecondary,
-                ),
+              Row(
+                children: [
+                  Text(
+                    '$greeting，${profile.name}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  AppSvgIcon(AppSvgIconData.wave, size: 14, color: colors.textSecondary),
+                ],
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 '我的物品',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.8,
-                  color: AppTheme.textPrimary,
+                  color: colors.textPrimary,
                 ),
               ),
             ],
           ),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppTheme.primaryLight, AppTheme.accent],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primary.withAlpha(64),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+          GestureDetector(
+            onTap: () => context.push('/profile'),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppTheme.primaryLight, AppTheme.accent],
                 ),
-              ],
-            ),
-            child: const Center(
-              child: Text(
-                '江',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primary.withAlpha(64),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
+              child: profile.hasAvatar
+                  ? ClipOval(
+                      child: Image.file(
+                        File(profile.avatarPath!),
+                        fit: BoxFit.cover,
+                        width: 44,
+                        height: 44,
+                        errorBuilder: (_, __, ___) => Center(
+                          child: Text(
+                            profile.initial,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        profile.initial,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
             ),
           ),
         ],
@@ -144,36 +180,37 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 搜索栏
   Widget _buildSearchBar() {
+    final colors = AppTheme.of(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 18, 20, 0),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderLight),
-        boxShadow: AppTheme.shadowSoft,
+        border: Border.all(color: colors.borderLight),
+        boxShadow: AppTheme.shadowSoft(context),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search, size: 18, color: AppTheme.textTertiary),
+          Icon(Icons.search, size: 18, color: colors.textTertiary),
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
               onChanged: (value) => setState(() => _searchQuery = value),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
                 border: InputBorder.none,
                 hintText: '搜索物品名称...',
-                hintStyle: TextStyle(color: AppTheme.textTertiary, fontSize: 14),
+                hintStyle: TextStyle(color: colors.textTertiary, fontSize: 14),
               ),
-              style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+              style: TextStyle(fontSize: 14, color: colors.textPrimary),
             ),
           ),
           if (_searchQuery.isNotEmpty)
             GestureDetector(
               onTap: () => setState(() => _searchQuery = ''),
-              child: const Icon(Icons.clear, size: 18, color: AppTheme.textTertiary),
+              child: Icon(Icons.clear, size: 18, color: colors.textTertiary),
             ),
         ],
       ),
@@ -193,34 +230,45 @@ class _HomePageState extends ConsumerState<HomePage> {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
       child: Row(
         children: [
-          _statChip('📦 共 ${items.length} 件物品'),
+          _statChip('共 ${items.length} 件物品', icon: AppSvgIconData.box),
           const SizedBox(width: 8),
-          if (todayCount > 0) _statChip('🕐 今日新增 $todayCount 件'),
+          if (todayCount > 0) _statChip('今日新增 $todayCount 件', icon: AppSvgIconData.clock),
         ],
       ),
     );
   }
 
-  Widget _statChip(String text) {
+  Widget _statChip(String text, {AppSvgIconData? icon}) {
+    final colors = AppTheme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
-        color: AppTheme.primarySoft,
+        color: colors.primarySoft,
         borderRadius: BorderRadius.circular(AppTheme.radiusFull),
       ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppTheme.primaryDark,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            AppSvgIcon(icon, size: 14, color: AppTheme.primaryDark),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.primaryDark,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   /// 筛选标签
   Widget _buildFilterTabs() {
+    final colors = AppTheme.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Row(
@@ -233,7 +281,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isActive ? AppTheme.textPrimary : Colors.transparent,
+                  color: isActive ? colors.textPrimary : Colors.transparent,
                   borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 ),
                 child: Text(
@@ -241,7 +289,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isActive ? Colors.white : AppTheme.textSecondary,
+                    color: isActive ? Colors.white : colors.textSecondary,
                   ),
                 ),
               ),
@@ -302,15 +350,16 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _buildNoResults() {
+    final colors = AppTheme.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.search_off_rounded, size: 64, color: AppTheme.textTertiary),
+          Icon(Icons.search_off_rounded, size: 64, color: colors.textTertiary),
           const SizedBox(height: 16),
           Text(
             '没有找到 "$_searchQuery" 相关物品',
-            style: const TextStyle(color: AppTheme.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
         ],
       ),

@@ -63,11 +63,12 @@ class _ProtoBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface.withAlpha(235),
-        border: const Border(
-          top: BorderSide(color: AppTheme.borderLight, width: 1),
+        color: colors.surface.withAlpha(235),
+        border: Border(
+          top: BorderSide(color: colors.borderLight, width: 1),
         ),
       ),
       child: SafeArea(
@@ -120,6 +121,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -131,7 +133,7 @@ class _NavItem extends StatelessWidget {
             Icon(
               isActive ? activeIcon : icon,
               size: 24,
-              color: isActive ? AppTheme.primary : AppTheme.textTertiary,
+              color: isActive ? AppTheme.primary : colors.textTertiary,
             ),
             const SizedBox(height: 4),
             Text(
@@ -139,7 +141,7 @@ class _NavItem extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                color: isActive ? AppTheme.primary : AppTheme.textTertiary,
+                color: isActive ? AppTheme.primary : colors.textTertiary,
               ),
             ),
           ],
@@ -156,6 +158,7 @@ class _CameraFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Transform.translate(
@@ -170,7 +173,7 @@ class _CameraFab extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [AppTheme.primary, AppTheme.primaryDark],
             ),
-            border: Border.all(color: AppTheme.surface, width: 4),
+            border: Border.all(color: colors.surface, width: 4),
             boxShadow: [
               BoxShadow(
                 color: AppTheme.primary.withAlpha(102),

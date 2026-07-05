@@ -61,16 +61,18 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
   @override
   Widget build(BuildContext context) {
     if (_item == null) {
-      return const Scaffold(
-        backgroundColor: AppTheme.background,
+      final colors = AppTheme.of(context);
+      return Scaffold(
+        backgroundColor: colors.background,
         body: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
       );
     }
 
     final item = _item!;
+    final colors = AppTheme.of(context);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: colors.background,
       body: CustomScrollView(
         slivers: [
           // 大图沉浸式头部
@@ -133,7 +135,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.topCenter,
-                  colors: [AppTheme.background, Colors.transparent],
+                  colors: [colors.background, Colors.transparent],
                 ),
               ),
             ),
@@ -173,8 +175,9 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
   }
 
   Widget _buildImagePlaceholder(Item item) {
+    final colors = AppTheme.of(context);
     return Container(
-      color: AppTheme.primarySoft,
+      color: colors.primarySoft,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -205,6 +208,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
 
   /// 详情内容
   Widget _buildContent(Item item) {
+    final colors = AppTheme.of(context);
     return Transform.translate(
       offset: const Offset(0, -30),
       child: Padding(
@@ -215,25 +219,25 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
             // 名称
             Text(
               item.name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.6,
-                color: AppTheme.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
             // 副标题
             Text(
               '已记录 ${item.formattedDate}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textSecondary),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: colors.textSecondary),
             ),
             const SizedBox(height: 20),
 
             // 信息卡片
             _infoCard(
               icon: Icons.access_time_rounded,
-              iconBg: AppTheme.primarySoft,
+              iconBg: colors.primarySoft,
               iconColor: AppTheme.primary,
               label: '存放时间',
               value: _formatDateTime(item.createdAt),
@@ -241,7 +245,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
             const SizedBox(height: 10),
             _infoCard(
               icon: Icons.location_on_rounded,
-              iconBg: AppTheme.accentSoft,
+              iconBg: colors.accentSoft,
               iconColor: const Color(0xFFE69A00),
               label: '存放位置',
               value: item.location,
@@ -250,7 +254,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
             if (item.note != null && item.note!.isNotEmpty) ...[
               _infoCard(
                 icon: Icons.description_outlined,
-                iconBg: const Color(0xFFE8F5E9),
+                iconBg: colors.primarySoft,
                 iconColor: AppTheme.success,
                 label: '备注',
                 value: item.note!,
@@ -267,12 +271,12 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
                 children: item.tagList.map((tag) => Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppTheme.primarySoft,
+                    color: colors.primarySoft,
                     borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                   ),
                   child: Text(
                     tag,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primaryDark),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.primaryDark),
                   ),
                 )).toList(),
               ),
@@ -287,9 +291,9 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
                   child: _actionBtn(
                     icon: Icons.edit_outlined,
                     label: '编辑',
-                    bgColor: AppTheme.surface,
-                    textColor: AppTheme.textPrimary,
-                    borderColor: AppTheme.border,
+                    bgColor: colors.surface,
+                    textColor: colors.textPrimary,
+                    borderColor: colors.border,
                     onTap: () {
                       context.push(AppRoutes.addItem, extra: {
                         'id': item.id,
@@ -307,7 +311,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
                   child: _actionBtn(
                     icon: Icons.delete_outline,
                     label: '删除',
-                    bgColor: const Color(0xFFFEF0F0),
+                    bgColor: colors.error.withAlpha(20),
                     textColor: AppTheme.error,
                     borderColor: Colors.transparent,
                     onTap: _deleteItem,
@@ -329,13 +333,14 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
     required String label,
     required String value,
   }) {
+    final colors = AppTheme.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: colors.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.borderLight),
-        boxShadow: AppTheme.shadowSoft,
+        border: Border.all(color: colors.borderLight),
+        boxShadow: AppTheme.shadowSoft(context),
       ),
       child: Row(
         children: [
@@ -355,12 +360,12 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppTheme.textTertiary),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: colors.textTertiary),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colors.textPrimary),
                 ),
               ],
             ),

@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../providers/item_provider.dart';
 import '../widgets/cross_platform_image.dart';
 import '../widgets/camera_view.dart';
+import '../widgets/app_svg_icons.dart';
 import '../../config/theme.dart';
 
 /// 拍照记录页 — 深色相机界面 + 底部弹起表单
@@ -193,7 +194,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_isEditing ? '物品已更新' : '物品已记录 ✅'),
+            content: Text(_isEditing ? '物品已更新' : '物品已记录'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -212,8 +213,9 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF1A1410),
+      backgroundColor: colors.background,
       resizeToAvoidBottomInset: true,
       body: Form(
         key: _formKey,
@@ -267,7 +269,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             height: 320,
             decoration: BoxDecoration(
-              color: const Color(0xFF2A2018),
+              color: colors.surface,
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
             ),
             clipBehavior: Clip.antiAlias,
@@ -520,10 +522,11 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
 
   /// 底部弹起表单 — 暖色背景 + drag handle
   Widget _buildFormSheet() {
+    final colors = AppTheme.of(context);
     return Container(
-      decoration: const BoxDecoration(
-        color: AppTheme.background,
-        borderRadius: BorderRadius.only(
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(28),
           topRight: Radius.circular(28),
         ),
@@ -538,7 +541,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppTheme.border,
+                color: colors.border,
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
               ),
             ),
@@ -550,7 +553,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
               fontSize: 18,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.4,
-              color: AppTheme.textPrimary,
+              color: AppTheme.primary,
             ),
           ),
           const SizedBox(height: 18),
@@ -576,11 +579,11 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
               padding: const EdgeInsets.only(top: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle, size: 13, color: AppTheme.success),
+                Icon(Icons.check_circle, size: 13, color: AppTheme.success),
                   const SizedBox(width: 6),
                   Text(
                     '时间已自动记录 · ${_formatNow()}',
-                    style: const TextStyle(fontSize: 12, color: AppTheme.success, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 12, color: AppTheme.success, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -662,26 +665,27 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
     int maxLines = 1,
     Widget? extra,
   }) {
+    final colors = AppTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textSecondary),
         ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: colors.surface,
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            border: Border.all(color: AppTheme.border, width: 1.5),
+            border: Border.all(color: colors.border, width: 1.5),
           ),
           child: Row(
             crossAxisAlignment: maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Padding(
                 padding: EdgeInsets.only(left: 14, top: maxLines > 1 ? 12 : 0),
-                child: Icon(icon, size: 18, color: AppTheme.textTertiary),
+                child: Icon(icon, size: 18, color: colors.textTertiary),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -689,13 +693,13 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
                   controller: controller,
                   validator: validator,
                   maxLines: maxLines,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: colors.textPrimary),
                   decoration: InputDecoration(
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
                     border: InputBorder.none,
                     hintText: hint,
-                    hintStyle: const TextStyle(color: AppTheme.textTertiary, fontSize: 15),
+                    hintStyle: TextStyle(color: colors.textTertiary, fontSize: 15),
                   ),
                 ),
               ),
@@ -710,36 +714,37 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
 
   /// 标签输入
   Widget _buildTagInput() {
+    final colors = AppTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           '标签',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textSecondary),
         ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: AppTheme.surface,
+            color: colors.surface,
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            border: Border.all(color: AppTheme.border, width: 1.5),
+            border: Border.all(color: colors.border, width: 1.5),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              const Icon(Icons.sell_outlined, size: 18, color: AppTheme.textTertiary),
+              Icon(Icons.sell_outlined, size: 18, color: colors.textTertiary),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _tagController,
                   onSubmitted: (_) => _addTag(),
-                  style: const TextStyle(fontSize: 15, color: AppTheme.textPrimary),
-                  decoration: const InputDecoration(
+                  style: TextStyle(fontSize: 15, color: colors.textPrimary),
+                  decoration: InputDecoration(
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     border: InputBorder.none,
                     hintText: '添加标签，如：重要、常用',
-                    hintStyle: TextStyle(color: AppTheme.textTertiary, fontSize: 15),
+                    hintStyle: TextStyle(color: colors.textTertiary, fontSize: 15),
                   ),
                 ),
               ),
@@ -769,8 +774,8 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
               label: Text(tag, style: const TextStyle(fontSize: 13)),
               deleteIcon: const Icon(Icons.close, size: 16),
               onDeleted: () => _removeTag(tag),
-              backgroundColor: AppTheme.primarySoft,
-              labelStyle: const TextStyle(color: AppTheme.primaryDark),
+              backgroundColor: colors.primarySoft,
+              labelStyle: TextStyle(color: AppTheme.primaryDark),
               deleteIconColor: AppTheme.primaryDark,
               side: BorderSide.none,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusFull)),

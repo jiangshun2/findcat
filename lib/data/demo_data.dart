@@ -1,4 +1,4 @@
-import '../../domain/entities/item.dart';
+import '../domain/entities/item.dart';
 
 /// Web 预览用的演示数据
 /// 原生平台（Android）使用真实 Drift 数据库，不走这里

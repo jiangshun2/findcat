@@ -185,7 +185,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 _SettingsItem(
                   icon: Icons.storage_outlined,
                   iconBg: colors.accentSoft,
-                  iconColor: const Color(0xFFE69A00),
+                  iconColor: colors.textSecondary,
                   title: '存储管理',
                   subtitle: '查看应用存储占用',
                   trailing: const _Chevron(),
@@ -199,14 +199,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               _buildSettingsList([
                 _SettingsItem(
                   icon: Icons.wb_sunny_outlined,
-                  iconBg: const Color(0xFFF3E5F5),
-                  iconColor: const Color(0xFF9C27B0),
+                  iconBg: colors.primarySoft,
+                  iconColor: AppTheme.primary,
                   title: '主题模式',
                   trailing: _ThemeDropdown(themeMode: themeMode, ref: ref),
                 ),
                 _SettingsItem(
                   icon: Icons.text_fields,
-                  iconBg: const Color(0xFFE3F2FD),
+                  iconBg: colors.primarySoft,
                   iconColor: AppTheme.info,
                   title: '字体大小',
                   trailing: Row(
@@ -228,7 +228,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               _buildSettingsList([
                 _SettingsItem(
                   icon: Icons.download_outlined,
-                  iconBg: const Color(0xFFE8F5E9),
+                  iconBg: colors.primarySoft,
                   iconColor: AppTheme.success,
                   title: '导出数据',
                   subtitle: '导出为 JSON 文件',
@@ -237,7 +237,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 _SettingsItem(
                   icon: Icons.cleaning_services_outlined,
-                  iconBg: const Color(0xFFFFEBEE),
+                  iconBg: colors.error.withAlpha(26),
                   iconColor: AppTheme.error,
                   title: '清除缓存',
                   trailing: Row(
@@ -268,7 +268,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 _SettingsItem(
                   icon: Icons.shield_outlined,
-                  iconBg: const Color(0xFFE3F2FD),
+                  iconBg: colors.primarySoft,
                   iconColor: AppTheme.info,
                   title: '隐私政策',
                   subtitle: '所有数据仅存储在本地',
@@ -760,6 +760,7 @@ class _Toggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.of(context);
     return GestureDetector(
       onTap: () => onChanged(!value),
       child: AnimatedContainer(
@@ -767,7 +768,7 @@ class _Toggle extends StatelessWidget {
         width: 44,
         height: 26,
         decoration: BoxDecoration(
-          color: value ? AppTheme.primary : const Color(0xFFE0D5C9),
+          color: value ? AppTheme.primary : colors.borderLight,
           borderRadius: BorderRadius.circular(AppTheme.radiusFull),
         ),
         child: AnimatedAlign(

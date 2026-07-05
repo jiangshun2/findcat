@@ -8,7 +8,6 @@ import 'package:permission_handler/permission_handler.dart';
 import '../providers/item_provider.dart';
 import '../widgets/cross_platform_image.dart';
 import '../widgets/camera_view.dart';
-import '../widgets/app_svg_icons.dart';
 import '../../config/theme.dart';
 
 /// 拍照记录页 — 深色相机界面 + 底部弹起表单
@@ -234,6 +233,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
 
   /// 相机区域 — 深色背景 + 预览 + 拍照控制
   Widget _buildCameraSection() {
+    final colors = AppTheme.of(context);
     return SafeArea(
       bottom: false,
       child: Column(

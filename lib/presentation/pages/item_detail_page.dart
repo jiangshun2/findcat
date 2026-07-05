@@ -87,6 +87,7 @@ class _ItemDetailPageState extends ConsumerState<ItemDetailPage> {
 
   /// 大图区域 (380px) + 浮动按钮 + 渐变遮罩
   Widget _buildHero(Item item) {
+    final colors = AppTheme.of(context);
     return SizedBox(
       height: 380,
       width: double.infinity,

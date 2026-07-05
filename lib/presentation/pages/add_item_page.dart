@@ -10,7 +10,7 @@ import '../widgets/cross_platform_image.dart';
 import '../widgets/camera_view.dart';
 import '../../config/theme.dart';
 
-/// 新增/编辑物品页面
+/// 拍照记录页 — 对齐原型：深色相机界面 + 底部弹起表单
 class AddItemPage extends ConsumerStatefulWidget {
   final Map<String, dynamic>? editData;
 
@@ -32,6 +32,8 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
   bool _isSaving = false;
   bool _isEditing = false;
   String? _editId;
+  bool _cameraReady = false;
+  List<CameraDescription>? _cameras;
 
   @override
   void initState() {
@@ -43,11 +45,24 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
       _locationController.text = widget.editData!['location'] as String? ?? '';
       _noteController.text = widget.editData!['note'] as String? ?? '';
       _capturedImagePath = widget.editData!['imagePath'] as String?;
-
       final tags = widget.editData!['tags'] as List<String>?;
-      if (tags != null) {
-        _tags.addAll(tags);
+      if (tags != null) _tags.addAll(tags);
+    }
+    if (!kIsWeb) _initCamera();
+  }
+
+  Future<void> _initCamera() async {
+    try {
+      final status = await Permission.camera.status;
+      if (status.isDenied || status.isRestricted) {
+        final result = await Permission.camera.request();
+        if (!result.isGranted) return;
       }
+      if (status.isPermanentlyDenied) return;
+      _cameras = await availableCameras();
+      if (mounted) setState(() => _cameraReady = true);
+    } catch (e) {
+      debugPrint('Camera init failed: $e');
     }
   }
 
@@ -71,19 +86,14 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
   }
 
   void _removeTag(String tag) {
-    setState(() {
-      _tags.remove(tag);
-    });
+    setState(() => _tags.remove(tag));
   }
 
   Future<void> _saveItem() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isSaving = true);
-
     try {
       final service = ref.read(itemServiceProvider);
-
       if (_isEditing && _editId != null) {
         await service.updateItem(
           id: _editId!,
@@ -102,25 +112,19 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
           tags: _tags.isEmpty ? null : _tags,
         );
       }
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_isEditing ? '物品已更新' : '物品已记录'),
+            content: Text(_isEditing ? '物品已更新' : '物品已记录 ✅'),
             behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 2),
           ),
         );
-        // 用 pop 返回，而不是 go（避免路由栈混乱）
         if (context.mounted) context.pop();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('保存失败: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+          SnackBar(content: Text('保存失败: $e'), backgroundColor: AppTheme.error),
         );
       }
     } finally {
@@ -131,297 +135,440 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // 关键：关闭键盘自动调整，避免白屏
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: Text(_isEditing ? '编辑物品' : '记录物品'),
-        centerTitle: false,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
+      backgroundColor: const Color(0xFF1A1410),
+      resizeToAvoidBottomInset: true,
+      body: Form(
+        key: _formKey,
+        child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(AppTheme.spacingMd),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _CameraSection(
-                  imagePath: _capturedImagePath,
-                  onImageCaptured: (path) {
-                    setState(() => _capturedImagePath = path);
-                  },
-                ),
-                const SizedBox(height: AppTheme.spacingLg),
-
-                TextFormField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: '物品名称 *',
-                    hintText: '例如：备用钥匙',
-                    prefixIcon: Icon(Icons.label_outline),
-                  ),
-                  textInputAction: TextInputAction.next,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return '请输入物品名称';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppTheme.spacingMd),
-
-                TextFormField(
-                  controller: _locationController,
-                  decoration: const InputDecoration(
-                    labelText: '存放位置 *',
-                    hintText: '例如：书房抽屉第二层',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  textInputAction: TextInputAction.next,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return '请输入存放位置';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppTheme.spacingMd),
-
-                // 标签输入
-                _TagInputSection(
-                  tagController: _tagController,
-                  tags: _tags,
-                  onAddTag: _addTag,
-                  onRemoveTag: _removeTag,
-                ),
-                const SizedBox(height: AppTheme.spacingMd),
-
-                TextFormField(
-                  controller: _noteController,
-                  decoration: const InputDecoration(
-                    labelText: '备注',
-                    hintText: '补充说明...',
-                    prefixIcon: Icon(Icons.notes_outlined),
-                  ),
-                  maxLines: 3,
-                  textInputAction: TextInputAction.newline,
-                ),
-                const SizedBox(height: AppTheme.spacingXl),
-
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: _isSaving ? null : _saveItem,
-                    icon: _isSaving
-                        ? const SizedBox(
-                            width: 20, height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.save_outlined),
-                    label: Text(_isSaving ? '保存中...' : (_isEditing ? '更新物品' : '保存记录')),
-                  ),
-                ),
-                const SizedBox(height: 32),
-              ],
-            ),
-          ),
+          slivers: [
+            // 顶部相机区
+            SliverToBoxAdapter(child: _buildCameraSection()),
+            // 底部表单（圆角弹起）
+            SliverToBoxAdapter(child: _buildFormSheet()),
+          ],
         ),
       ),
     );
   }
-}
-class _TagInputSection extends StatelessWidget {
-  final TextEditingController tagController;
-  final List<String> tags;
-  final VoidCallback onAddTag;
-  final ValueChanged<String> onRemoveTag;
 
-  const _TagInputSection({
-    required this.tagController,
-    required this.tags,
-    required this.onAddTag,
-    required this.onRemoveTag,
-  });
+  /// 相机区域 — 深色背景 + 对焦框
+  Widget _buildCameraSection() {
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          // 顶栏
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _circleBtn(Icons.close, () => context.pop()),
+                const Text(
+                  '拍摄物品',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                _circleBtn(Icons.flash_on, () {}, color: AppTheme.accent),
+              ],
+            ),
+          ),
+          // 拍照预览区
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            height: MediaQuery.of(context).size.height * 0.35,
+            decoration: BoxDecoration(
+              color: const Color(0xFF2A2018),
+              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // 相机预览或已拍照片
+                if (_capturedImagePath != null)
+                  CrossPlatformImage(
+                    imagePath: _capturedImagePath,
+                    fit: BoxFit.cover,
+                  )
+                else if (_cameraReady && _cameras != null && _cameras!.isNotEmpty && !kIsWeb)
+                  CameraView(
+                    camera: _cameras!.firstWhere(
+                      (c) => c.lensDirection == CameraLensDirection.back,
+                      orElse: () => _cameras!.first,
+                    ),
+                    onImageCaptured: (path) {
+                      setState(() => _capturedImagePath = path);
+                    },
+                    onClose: () => context.pop(),
+                  )
+                else
+                  _buildCameraPlaceholder(),
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+                // 对焦框
+                if (_capturedImagePath == null)
+                  Center(
+                    child: Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Colors.white.withAlpha(153),
+                          width: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      ),
+                    ),
+                  ),
+
+                // 底部提示
+                if (_capturedImagePath == null)
+                  Positioned(
+                    bottom: 16,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(128),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                        ),
+                        child: const Text(
+                          '📷 将物品放在框内拍摄',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // 已拍照 → 显示重拍按钮
+                if (_capturedImagePath != null)
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: GestureDetector(
+                      onTap: () => setState(() => _capturedImagePath = null),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(128),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.refresh, color: Colors.white, size: 18),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCameraPlaceholder() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            kIsWeb ? Icons.camera_alt_outlined : Icons.camera_alt_rounded,
+            size: 48,
+            color: Colors.white.withAlpha(100),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            kIsWeb ? '请在手机上使用拍照功能' : '相机加载中...',
+            style: TextStyle(fontSize: 12, color: Colors.white.withAlpha(100)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _circleBtn(IconData icon, VoidCallback onTap, {Color? color}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.white.withAlpha(31),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 18, color: color ?? Colors.white),
+      ),
+    );
+  }
+
+  /// 底部弹起表单 — 暖色背景 + drag handle
+  Widget _buildFormSheet() {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppTheme.background,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(28),
+          topRight: Radius.circular(28),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // drag handle
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppTheme.border,
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            '填写物品信息',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 物品名称
+          _formField(
+            label: '物品名称',
+            controller: _nameController,
+            hint: '例如：备用钥匙',
+            icon: Icons.label_outline,
+            validator: (v) => (v == null || v.trim().isEmpty) ? '请输入物品名称' : null,
+          ),
+          const SizedBox(height: 14),
+
+          // 存放位置
+          _formField(
+            label: '存放位置',
+            controller: _locationController,
+            hint: '例如：玄关鞋柜第二层',
+            icon: Icons.location_on_outlined,
+            validator: (v) => (v == null || v.trim().isEmpty) ? '请输入存放位置' : null,
+            extra: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle, size: 13, color: AppTheme.success),
+                  const SizedBox(width: 6),
+                  Text(
+                    '时间已自动记录 · ${_formatNow()}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.success, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 标签
+          _buildTagInput(),
+          const SizedBox(height: 14),
+
+          // 备注
+          _formField(
+            label: '备注（选填）',
+            controller: _noteController,
+            hint: '添加备注信息...',
+            icon: Icons.description_outlined,
+            maxLines: 3,
+          ),
+          const SizedBox(height: 20),
+
+          // 保存按钮
+          Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppTheme.primary, AppTheme.primaryDark],
+              ),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.primary.withAlpha(77),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                onTap: _isSaving ? null : _saveItem,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_isSaving)
+                        const SizedBox(
+                          width: 18, height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      else
+                        const Icon(Icons.check, size: 18, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(
+                        _isSaving ? '保存中...' : (_isEditing ? '更新记录' : '保存记录'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 表单字段组件
+  Widget _formField({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    String? Function(String?)? validator,
+    int maxLines = 1,
+    Widget? extra,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TextFormField(
-                controller: tagController,
-                decoration: const InputDecoration(
-                  labelText: '添加标签',
-                  hintText: '例如：重要、常用',
-                  prefixIcon: Icon(Icons.sell_outlined),
-                ),
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => onAddTag(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              onPressed: onAddTag,
-              icon: const Icon(Icons.add),
-            ),
-          ],
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
         ),
-        if (tags.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.border, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 14),
+                child: Icon(icon, size: 16, color: AppTheme.textTertiary),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextFormField(
+                  controller: controller,
+                  validator: validator,
+                  maxLines: maxLines,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
+                    border: InputBorder.none,
+                    hintText: hint,
+                    hintStyle: const TextStyle(color: AppTheme.textTertiary, fontSize: 14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+            ],
+          ),
+        ),
+        if (extra != null) extra,
+      ],
+    );
+  }
+
+  /// 标签输入
+  Widget _buildTagInput() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '标签',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.border, width: 1.5),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              const Icon(Icons.sell_outlined, size: 16, color: AppTheme.textTertiary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _tagController,
+                  onSubmitted: (_) => _addTag(),
+                  style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    border: InputBorder.none,
+                    hintText: '添加标签，如：重要、常用',
+                    hintStyle: TextStyle(color: AppTheme.textTertiary, fontSize: 14),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: _addTag,
+                child: Container(
+                  width: 28, height: 28,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.add, size: 16, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_tags.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 6,
-            children: tags.map((tag) => Chip(
+            children: _tags.map((tag) => Chip(
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
               label: Text(tag, style: const TextStyle(fontSize: 13)),
               deleteIcon: const Icon(Icons.close, size: 16),
-              onDeleted: () => onRemoveTag(tag),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              onDeleted: () => _removeTag(tag),
+              backgroundColor: AppTheme.primarySoft,
+              labelStyle: const TextStyle(color: AppTheme.primaryDark),
+              deleteIconColor: AppTheme.primaryDark,
+              side: BorderSide.none,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusFull)),
             )).toList(),
           ),
         ],
       ],
     );
   }
-}
 
-/// 拍照区域组件
-/// Web 平台显示占位提示，原生平台支持拍照
-class _CameraSection extends StatefulWidget {
-  final String? imagePath;
-  final ValueChanged<String> onImageCaptured;
-
-  const _CameraSection({
-    required this.imagePath,
-    required this.onImageCaptured,
-  });
-
-  @override
-  State<_CameraSection> createState() => _CameraSectionState();
-}
-
-class _CameraSectionState extends State<_CameraSection> {
-  List<CameraDescription>? _cameras;
-  bool _showCamera = false;
-  bool _cameraInitialized = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!kIsWeb) {
-      _initCamera();
-    }
-  }
-
-  Future<void> _initCamera() async {
-    try {
-      // 先检查权限
-      final status = await Permission.camera.status;
-      if (status.isDenied || status.isRestricted) {
-        final result = await Permission.camera.request();
-        if (!result.isGranted) return;
-      }
-      if (status.isPermanentlyDenied) return;
-
-      _cameras = await availableCameras();
-      if (mounted) {
-        setState(() {
-          _cameraInitialized = true;
-        });
-      }
-    } catch (e) {
-      // 相机不可用，忽略
-      debugPrint('Camera init failed: $e');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    // Web 平台：相机不可用，显示提示
-    if (kIsWeb) {
-      return _buildPlaceholder(theme, '在手机上使用此功能', Icons.camera_alt_outlined);
-    }
-
-    // 原生平台：显示相机预览或占位
-    if (_showCamera && _cameras != null && _cameras!.isNotEmpty) {
-      return                 SizedBox(
-                  height: 300,
-        child: CameraView(
-          camera: _cameras!.firstWhere(
-            (c) => c.lensDirection == CameraLensDirection.back,
-            orElse: () => _cameras!.first,
-          ),
-          onImageCaptured: (path) {
-            setState(() => _showCamera = false);
-            widget.onImageCaptured(path);
-          },
-          onClose: () => setState(() => _showCamera = false),
-        ),
-      );
-    }
-
-    return GestureDetector(
-      onTap: () {
-        if (_cameras != null && _cameras!.isNotEmpty) {
-          setState(() => _showCamera = true);
-        } else if (!_cameraInitialized) {
-          _initCamera();
-        }
-      },
-      child: Container(
-        height: 200,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          border: Border.all(color: theme.colorScheme.outlineVariant),
-        ),
-        child: widget.imagePath != null
-            ? Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusLg - 1),
-                    child: CrossPlatformImage(
-                      imagePath: widget.imagePath,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  Positioned(
-                    top: 8, right: 8,
-                    child: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: Colors.black45,
-                      child: IconButton(
-                        icon: const Icon(Icons.refresh, size: 16, color: Colors.white),
-                        onPressed: () => setState(() => _showCamera = true),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : _buildPlaceholder(theme, '点击拍照', Icons.camera_alt_outlined),
-      ),
-    );
-  }
-
-  Widget _buildPlaceholder(ThemeData theme, String subtitle, IconData icon) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 48, color: theme.colorScheme.primary),
-        const SizedBox(height: 12),
-        Text('拍照功能', style: TextStyle(color: theme.colorScheme.primary, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 4),
-        Text(subtitle, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-      ],
-    );
+  String _formatNow() {
+    final now = DateTime.now();
+    return '${now.year}年${now.month}月${now.day}日 ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
   }
 }

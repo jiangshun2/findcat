@@ -149,6 +149,80 @@
 
 ---
 
+### 2026-07-05 | v1.1.0 | feat
+**描述**：按高保真原型全面重写 UI（UI v2 — 原型对齐版）
+- **设计系统重写** (`theme.dart`)
+  - 从 FlexColorScheme 迁移到手动 ThemeData
+  - 精确还原原型 CSS 变量：primary=#E07856, bg=#FDF6F0, accent=#F2B870, text=#2D1F17
+  - 圆角系统：sm=10 / md=16 / lg=24 / xl=32
+  - 阴影系统：shadowCard / shadowSoft / shadowElevated
+
+- **底部导航重构** → 新增 `app_shell.dart`
+  - ShellRoute 架构：首页 + 设置页共享底部导航，拍照/详情页全屏 push
+  - 3 Tab 导航：首页(左) / 📷 相机 FAB(中凸起) / 设置(右)
+  - 相机 FAB：56px 圆形按钮，渐变色 + 白色边框 + 阴影，上移 14px
+
+- **首页完全重写** (`home_page.dart`)：
+  - 问候头部：「早上好/下午好/晚上好」+ 头像(渐变圆形)
+  - 内嵌搜索栏（替换原 IconButton 搜索）
+  - 统计条 chip（共X件物品 / 今日新增）
+  - 筛选标签行（全部/最近/常用/分类）— 胶囊样式激活态
+  - 物品列表改为 2 列网格布局（SliverGridDelegateWithFixedCrossAxisCount）
+
+- **物品卡片重写** (`item_card.dart`)：
+  - 网格卡片：顶部正方形照片 + 下方信息区（名称/位置图标+时间）
+  - 圆角 lg=24px，borderLight 边框，shadowSoft 阴影
+  - Hero 动画支持
+
+- **拍照记录页完全重写** (`add_item_page.dart`)：
+  - 深色背景 (#1A1410) + 顶栏(✕/标题/⚡闪光灯)
+  - 拍照预览区：圆角容器 + 对焦框动画 + 底部提示
+  - 底部弹起表单：drag handle + 圆角28px
+  - 表单字段带左侧图标（原型风格输入框）
+  - 「时间已自动记录 · YYYY年M月D日 HH:MM」绿色提示文字
+  - 渐变保存按钮（primary→primaryDark）
+
+- **物品详情页完全重写** (`item_detail_page.dart`)：
+  - 380px 大图沉浸式头部 + 上下渐变遮罩
+  - 浮动操作按钮（返回/编辑/删除）半透明圆形
+  - 信息卡片（时间/位置/备注）：42px 圆角图标区 + 文字组
+  - 编辑/删除双按钮行（编辑=白色描边 / 删除=红色背景）
+
+- **设置页完全重写** (`settings_page.dart`)：
+  - 用户卡片：渐变(primary→dark) + 装饰圆 + 头像 + 统计
+  - 4 个分组列表（通用/外观/数据/关于），每组圆角容器
+  - 开关控件(_Toggle)：44x26 圆角胶囊 + 动画滑动
+  - 主题模式下拉选择(PopupMenuButton)
+  - 版本号底部居中 "FindIt v1.0.0 · Made with ❤️"
+
+- **路由架构更新** (`routes.dart`)：
+  - ShellRoute 包裹首页和设置页（共享底部导航）
+  - AddItemPage 和 ItemDetailPage 为全屏路由（无底部导航）
+
+**文件清单**（10 个文件重写/新增）：
+- `lib/config/theme.dart` — 完全重写设计系统
+- `lib/config/routes.dart` — ShellRoute 重构
+- `lib/presentation/widgets/app_shell.dart` — 新增底部导航壳
+- `lib/presentation/pages/home_page.dart` — 完全重写首页
+- `lib/presentation/pages/add_item_page.dart` — 完全重写拍照页
+- `lib/presentation/pages/item_detail_page.dart` — 完全重写详情页
+- `lib/presentation/pages/settings_page.dart` — 完全重写设置页
+- `lib/presentation/widgets/item_card.dart` — 网格卡片重写
+- `lib/presentation/widgets/empty_state.dart` — 样式更新
+- `lib/presentation/widgets/main_scaffold.dart` — 已删除（被 app_shell 替代）
+
+**模拟器验证结果**：
+- ✅ 首页：问候头部、搜索栏、统计chip、筛选标签、空状态、底部导航全部正确渲染
+- ✅ 拍照页：深色界面、顶栏、预览区、表单弹起(drag handle)、时间自动记录
+- ✅ 设置页：用户卡片、4分组列表、开关、主题选择、版本号
+- ✅ dart analyze: 零错误零警告
+- ✅ flutter build apk --debug: 24.4s 编译成功
+- ✅ adb install + 启动：所有页面正常显示
+
+**作者**：Mobile App Builder
+
+---
+
 ## 待办 (TODO)
 
 - [ ] 真机相机功能修复（无法唤醒相机 + 页面标签混乱）
@@ -169,6 +243,7 @@
 | 2026-07-05 | emulator-run | ✅ 成功 | FindIt_Emulator API 34 上运行 |
 | 2026-07-05 | git-push | ✅ 成功 | push 至 jiangshun2/findcat |
 | 2026-07-05 | emulator-test | ✅ 通过 | adb 自动化测试：搜索+添加页双 Bug 修复确认 |
+| 2026-07-05 | ui-v2-rewrite | ✅ 通过 | 原型对齐 UI 全量重写，3页面模拟器截图验证通过 |
 
 ---
 

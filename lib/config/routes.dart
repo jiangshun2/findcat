@@ -5,6 +5,7 @@ import '../presentation/pages/home_page.dart';
 import '../presentation/pages/add_item_page.dart';
 import '../presentation/pages/item_detail_page.dart';
 import '../presentation/pages/settings_page.dart';
+import '../presentation/widgets/app_shell.dart';
 
 /// 路由路径常量
 class AppRoutes {
@@ -21,20 +22,32 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.home,
     routes: [
-      GoRoute(
-        path: AppRoutes.home,
-        name: 'home',
-        builder: (context, state) => const HomePage(),
+      // ShellRoute: 首页和设置页共享底部导航
+      ShellRoute(
+        builder: (context, state, child) => AppShell(child: child),
+        routes: [
+          GoRoute(
+            path: AppRoutes.home,
+            name: 'home',
+            builder: (context, state) => const HomePage(),
+          ),
+          GoRoute(
+            path: AppRoutes.settings,
+            name: 'settings',
+            builder: (context, state) => const SettingsPage(),
+          ),
+        ],
       ),
+      // 全屏路由：拍照记录页（无底部导航）
       GoRoute(
         path: AppRoutes.addItem,
         name: 'addItem',
         builder: (context, state) {
-          // 支持接收预填参数（编辑模式）
           final extra = state.extra as Map<String, dynamic>?;
           return AddItemPage(editData: extra);
         },
       ),
+      // 全屏路由：物品详情页（无底部导航）
       GoRoute(
         path: AppRoutes.itemDetail,
         name: 'itemDetail',
@@ -42,11 +55,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           final id = state.pathParameters['id']!;
           return ItemDetailPage(itemId: id);
         },
-      ),
-      GoRoute(
-        path: AppRoutes.settings,
-        name: 'settings',
-        builder: (context, state) => const SettingsPage(),
       ),
     ],
   );

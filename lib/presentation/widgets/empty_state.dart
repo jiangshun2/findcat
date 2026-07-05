@@ -4,58 +4,53 @@ import 'package:go_router/go_router.dart';
 import '../../config/theme.dart';
 import '../../config/routes.dart';
 
-/// 空状态页面 - 当没有物品时显示
+/// 空状态 — 无物品时显示
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 插图图标
             Container(
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withAlpha(25),
+                color: AppTheme.primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                Icons.search_off_rounded,
+              child: const Icon(
+                Icons.inventory_2_outlined,
                 size: 56,
-                color: AppTheme.primaryColor.withAlpha(150),
+                color: AppTheme.primary,
               ),
             ),
             const SizedBox(height: AppTheme.spacingLg),
-
-            Text(
+            const Text(
               '还没有记录任何物品',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurface,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textPrimary,
               ),
             ),
             const SizedBox(height: AppTheme.spacingSm),
-
-            Text(
-              '点击下方按钮，开始记录你的第一个物品吧',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            const Text(
+              '点击下方相机按钮，拍照记录你的第一个物品',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppTheme.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppTheme.spacingXl),
-
-            // 快速开始按钮
             FilledButton.icon(
               onPressed: () => context.push(AppRoutes.addItem),
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(Icons.camera_alt_rounded),
               label: const Text('开始记录'),
             ),
           ],

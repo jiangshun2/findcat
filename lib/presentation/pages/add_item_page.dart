@@ -10,7 +10,8 @@ import '../widgets/cross_platform_image.dart';
 import '../widgets/camera_view.dart';
 import '../../config/theme.dart';
 
-/// 拍照记录页 — 对齐原型：深色相机界面 + 底部弹起表单
+/// 拍照记录页 — 深色相机界面 + 底部弹起表单
+/// 修复：权限逻辑 / CameraView UI 重叠 / 布局间距
 class AddItemPage extends ConsumerStatefulWidget {
   final Map<String, dynamic>? editData;
 
@@ -26,14 +27,20 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
   final _locationController = TextEditingController();
   final _noteController = TextEditingController();
   final _tagController = TextEditingController();
+  final _cameraKey = GlobalKey<CameraViewState>();
 
   final List<String> _tags = [];
   String? _capturedImagePath;
   bool _isSaving = false;
   bool _isEditing = false;
   String? _editId;
+
+  // 相机状态
   bool _cameraReady = false;
+  bool _cameraLoading = false;
+  String? _cameraError;
   List<CameraDescription>? _cameras;
+  bool _isCapturing = false;
 
   @override
   void initState() {
@@ -51,19 +58,76 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
     if (!kIsWeb) _initCamera();
   }
 
+  /// 重写的相机权限逻辑 — 健壮的请求流程
   Future<void> _initCamera() async {
+    setState(() {
+      _cameraLoading = true;
+      _cameraError = null;
+    });
+
     try {
-      final status = await Permission.camera.status;
-      if (status.isDenied || status.isRestricted) {
-        final result = await Permission.camera.request();
-        if (!result.isGranted) return;
+      // 1. 检查当前权限状态
+      var status = await Permission.camera.status;
+
+      // 2. 如果权限未授予，请求权限
+      if (!status.isGranted) {
+        status = await Permission.camera.request();
       }
-      if (status.isPermanentlyDenied) return;
+
+      // 3. 权限被永久拒绝 — 引导用户去设置
+      if (status.isPermanentlyDenied) {
+        if (mounted) {
+          setState(() {
+            _cameraError = '相机权限被永久拒绝，请在设置中开启';
+            _cameraLoading = false;
+          });
+        }
+        return;
+      }
+
+      // 4. 权限被拒绝
+      if (!status.isGranted) {
+        if (mounted) {
+          setState(() {
+            _cameraError = '需要相机权限才能拍照';
+            _cameraLoading = false;
+          });
+        }
+        return;
+      }
+
+      // 5. 权限已授予 — 获取可用相机列表
       _cameras = await availableCameras();
-      if (mounted) setState(() => _cameraReady = true);
+      if (_cameras == null || _cameras!.isEmpty) {
+        if (mounted) {
+          setState(() {
+            _cameraError = '未检测到相机设备';
+            _cameraLoading = false;
+          });
+        }
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _cameraReady = true;
+          _cameraLoading = false;
+        });
+      }
     } catch (e) {
       debugPrint('Camera init failed: $e');
+      if (mounted) {
+        setState(() {
+          _cameraError = '相机初始化失败: $e';
+          _cameraLoading = false;
+        });
+      }
     }
+  }
+
+  /// 引导用户去系统设置开启权限
+  Future<void> _openAppSettings() async {
+    await openAppSettings();
   }
 
   @override
@@ -87,6 +151,20 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
 
   void _removeTag(String tag) {
     setState(() => _tags.remove(tag));
+  }
+
+  /// 拍照
+  Future<void> _takePicture() async {
+    if (_cameraKey.currentState == null) return;
+    setState(() => _isCapturing = true);
+    await _cameraKey.currentState!.takePicture();
+    if (mounted) setState(() => _isCapturing = false);
+  }
+
+  /// 闪光灯切换
+  Future<void> _toggleFlash() async {
+    await _cameraKey.currentState?.toggleFlash();
+    if (mounted) setState(() {});
   }
 
   Future<void> _saveItem() async {
@@ -152,7 +230,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
     );
   }
 
-  /// 相机区域 — 深色背景 + 对焦框
+  /// 相机区域 — 深色背景 + 预览 + 拍照控制
   Widget _buildCameraSection() {
     return SafeArea(
       bottom: false,
@@ -173,14 +251,21 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
                     color: Colors.white,
                   ),
                 ),
-                _circleBtn(Icons.flash_on, () {}, color: AppTheme.accent),
+                // 闪光灯按钮 — 仅相机就绪时可用
+                _circleBtn(
+                  _cameraKey.currentState?.isFlashOn == true
+                      ? Icons.flash_on
+                      : Icons.flash_off,
+                  _cameraReady ? _toggleFlash : null,
+                  color: AppTheme.accent,
+                ),
               ],
             ),
           ),
           // 拍照预览区
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            height: MediaQuery.of(context).size.height * 0.35,
+            height: 320,
             decoration: BoxDecoration(
               color: const Color(0xFF2A2018),
               borderRadius: BorderRadius.circular(AppTheme.radiusLg),
@@ -189,14 +274,16 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // 相机预览或已拍照片
+                // 已拍照片 → 显示照片
                 if (_capturedImagePath != null)
                   CrossPlatformImage(
                     imagePath: _capturedImagePath,
                     fit: BoxFit.cover,
                   )
+                // 相机就绪 → 显示 CameraView 预览
                 else if (_cameraReady && _cameras != null && _cameras!.isNotEmpty && !kIsWeb)
                   CameraView(
+                    key: _cameraKey,
                     camera: _cameras!.firstWhere(
                       (c) => c.lensDirection == CameraLensDirection.back,
                       orElse: () => _cameras!.first,
@@ -204,13 +291,27 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
                     onImageCaptured: (path) {
                       setState(() => _capturedImagePath = path);
                     },
-                    onClose: () => context.pop(),
+                    onError: () {
+                      if (mounted) {
+                        setState(() {
+                          _cameraError = '相机初始化失败，请重试';
+                          _cameraReady = false;
+                        });
+                      }
+                    },
                   )
+                // 加载中
+                else if (_cameraLoading)
+                  _buildLoadingView()
+                // 错误状态
+                else if (_cameraError != null)
+                  _buildErrorView()
+                // 默认占位
                 else
                   _buildCameraPlaceholder(),
 
-                // 对焦框
-                if (_capturedImagePath == null)
+                // 对焦框 — 仅未拍照时显示
+                if (_capturedImagePath == null && _cameraReady)
                   Center(
                     child: Container(
                       width: 100,
@@ -225,21 +326,54 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
                     ),
                   ),
 
-                // 底部提示
-                if (_capturedImagePath == null)
+                // 拍照按钮 — 仅相机就绪且未拍照时显示
+                if (_capturedImagePath == null && _cameraReady)
                   Positioned(
-                    bottom: 16,
+                    bottom: 20,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: _isCapturing ? null : _takePicture,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            color: _isCapturing ? Colors.white38 : Colors.transparent,
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 50,
+                              height: 50,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // 底部提示
+                if (_capturedImagePath == null && _cameraReady)
+                  Positioned(
+                    bottom: 100,
                     left: 0,
                     right: 0,
                     child: Center(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(
                           color: Colors.black.withAlpha(128),
                           borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                         ),
                         child: const Text(
-                          '📷 将物品放在框内拍摄',
+                          '将物品放在框内拍摄',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white),
                         ),
                       ),
@@ -263,10 +397,80 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
                       ),
                     ),
                   ),
+
+                // 拍照闪光动画
+                if (_isCapturing)
+                  Positioned.fill(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      color: Colors.white.withAlpha(60),
+                    ),
+                  ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 加载中视图
+  Widget _buildLoadingView() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(color: Colors.white),
+          SizedBox(height: 12),
+          Text(
+            '相机加载中...',
+            style: TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 错误视图 — 显示错误信息 + 重试/去设置按钮
+  Widget _buildErrorView() {
+    final isPermanentlyDenied = _cameraError?.contains('永久拒绝') == true;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              isPermanentlyDenied ? Icons.settings : Icons.camera_alt_outlined,
+              size: 40,
+              color: Colors.white.withAlpha(120),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _cameraError ?? '相机不可用',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: Colors.white.withAlpha(150)),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isPermanentlyDenied)
+                  TextButton.icon(
+                    onPressed: _openAppSettings,
+                    icon: const Icon(Icons.settings, size: 16, color: AppTheme.accent),
+                    label: const Text('去设置', style: TextStyle(color: AppTheme.accent, fontSize: 13)),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: _initCamera,
+                    icon: const Icon(Icons.refresh, size: 16, color: AppTheme.accent),
+                    label: const Text('重试', style: TextStyle(color: AppTheme.accent, fontSize: 13)),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -283,15 +487,23 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            kIsWeb ? '请在手机上使用拍照功能' : '相机加载中...',
+            kIsWeb ? '请在手机上使用拍照功能' : '点击下方按钮开启相机',
             style: TextStyle(fontSize: 12, color: Colors.white.withAlpha(100)),
           ),
+          if (!kIsWeb) ...[
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _initCamera,
+              icon: const Icon(Icons.camera_alt, size: 16, color: AppTheme.accent),
+              label: const Text('开启相机', style: TextStyle(color: AppTheme.accent, fontSize: 13)),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _circleBtn(IconData icon, VoidCallback onTap, {Color? color}) {
+  Widget _circleBtn(IconData icon, VoidCallback? onTap, {Color? color}) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -341,7 +553,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
               color: AppTheme.textPrimary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
 
           // 物品名称
           _formField(
@@ -351,7 +563,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
             icon: Icons.label_outline,
             validator: (v) => (v == null || v.trim().isEmpty) ? '请输入物品名称' : null,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           // 存放位置
           _formField(
@@ -361,7 +573,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
             icon: Icons.location_on_outlined,
             validator: (v) => (v == null || v.trim().isEmpty) ? '请输入存放位置' : null,
             extra: Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 6),
               child: Row(
                 children: [
                   const Icon(Icons.check_circle, size: 13, color: AppTheme.success),
@@ -374,11 +586,11 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           // 标签
           _buildTagInput(),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           // 备注
           _formField(
@@ -388,7 +600,7 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
             icon: Icons.description_outlined,
             maxLines: 3,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
           // 保存按钮
           Container(
@@ -455,9 +667,9 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
             color: AppTheme.surface,
@@ -465,10 +677,11 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
             border: Border.all(color: AppTheme.border, width: 1.5),
           ),
           child: Row(
+            crossAxisAlignment: maxLines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Padding(
-                padding: const EdgeInsets.only(left: 14),
-                child: Icon(icon, size: 16, color: AppTheme.textTertiary),
+                padding: EdgeInsets.only(left: 14, top: maxLines > 1 ? 12 : 0),
+                child: Icon(icon, size: 18, color: AppTheme.textTertiary),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -476,13 +689,13 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
                   controller: controller,
                   validator: validator,
                   maxLines: maxLines,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppTheme.textPrimary),
                   decoration: InputDecoration(
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
                     border: InputBorder.none,
                     hintText: hint,
-                    hintStyle: const TextStyle(color: AppTheme.textTertiary, fontSize: 14),
+                    hintStyle: const TextStyle(color: AppTheme.textTertiary, fontSize: 15),
                   ),
                 ),
               ),
@@ -502,9 +715,9 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
       children: [
         const Text(
           '标签',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
             color: AppTheme.surface,
@@ -514,44 +727,45 @@ class _AddItemPageState extends ConsumerState<AddItemPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              const Icon(Icons.sell_outlined, size: 16, color: AppTheme.textTertiary),
+              const Icon(Icons.sell_outlined, size: 18, color: AppTheme.textTertiary),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _tagController,
                   onSubmitted: (_) => _addTag(),
-                  style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+                  style: const TextStyle(fontSize: 15, color: AppTheme.textPrimary),
                   decoration: const InputDecoration(
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(vertical: 12),
                     border: InputBorder.none,
                     hintText: '添加标签，如：重要、常用',
-                    hintStyle: TextStyle(color: AppTheme.textTertiary, fontSize: 14),
+                    hintStyle: TextStyle(color: AppTheme.textTertiary, fontSize: 15),
                   ),
                 ),
               ),
               GestureDetector(
                 onTap: _addTag,
                 child: Container(
-                  width: 28, height: 28,
+                  width: 30, height: 30,
                   decoration: BoxDecoration(
                     color: AppTheme.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.add, size: 16, color: Colors.white),
+                  child: const Icon(Icons.add, size: 18, color: Colors.white),
                 ),
               ),
             ],
           ),
         ),
         if (_tags.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 8,
-            runSpacing: 6,
+            runSpacing: 8,
             children: _tags.map((tag) => Chip(
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
               label: Text(tag, style: const TextStyle(fontSize: 13)),
               deleteIcon: const Icon(Icons.close, size: 16),
               onDeleted: () => _removeTag(tag),

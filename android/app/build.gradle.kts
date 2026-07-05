@@ -22,7 +22,7 @@ android {
 
     defaultConfig {
         applicationId = "com.findit.findit"
-        minSdk = flutter.minSdkVersion
+        minSdk = 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"

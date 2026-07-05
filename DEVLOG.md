@@ -266,10 +266,49 @@
 
 ---
 
+### 2026-07-05 | v1.1.0 | fix
+**描述**：修复红米K80真机相机+布局问题（真机兼容性专项）
+- **Bug - 相机无法唤醒**：
+  - 根因1：`_initCamera()` 权限逻辑有缺陷 — 先检查 isDenied 后请求，但后续用旧变量 status 检查 isPermanentlyDenied，导致权限流程断裂
+  - 根因2：红米K80 HyperOS(Android15) 权限管理严格，`permission_handler` 状态检测可能不准确
+  - 修复：重写权限逻辑 — 无论当前状态只要非 isGranted 就请求；isPermanentlyDenied 引导去系统设置
+  - 添加错误状态 UI + 重试按钮 + "去设置"引导
+
+- **Bug - 页面混乱/标签挤在一起**：
+  - 根因：`CameraView` 内部有 280px对焦框+140px控制栏+关闭/拍照按钮，而 `AddItemPage` 又在 CameraView 上叠加了100px对焦框+顶栏✕/⚡ — **两层 UI 重叠**
+  - 修复：`CameraView` 重写为纯预览组件，移除全部内部控件；通过 `GlobalKey<CameraViewState>` 暴露 `takePicture()` / `toggleFlash()` 方法供外部调用
+
+- **布局优化**：
+  - 表单字段间距 14px → 16px
+  - 字体大小 label:12→13, input:14→15
+  - Chip 间距 6px → 8px
+  - 相机预览区固定高度 320px（不再用屏幕百分比）
+
+- **Android 配置更新**：
+  - AndroidManifest: 添加 READ_MEDIA_IMAGES(Android13+)/FLASHLIGHT 权限，存储权限加 maxSdkVersion
+  - build.gradle.kts: minSdk 从 flutter.minSdkVersion 改为显式 24
+
+**模拟器验证结果**：
+- ✅ flutter build apk --debug 编译通过（51.5s）
+- ✅ 模拟器安装部署成功
+- ✅ 首页正常渲染（问候语、搜索栏、统计chip、物品卡片）
+- ✅ 添加物品页正常渲染（深色界面、顶栏✕⚡、相机预览区、表单弹起、字段间距清晰）
+- ✅ logcat: CameraState{type=OPEN, error=null} 零错误零溢出
+
+**文件**：
+- `lib/presentation/widgets/camera_view.dart` — 完全重写为纯预览组件
+- `lib/presentation/pages/add_item_page.dart` — 权限逻辑+布局全面重构
+- `android/app/src/main/AndroidManifest.xml` — 权限声明更新
+- `android/app/build.gradle.kts` — minSdk 显式化
+
+**作者**：Mobile App Builder
+
+---
+
 ## 待办 (TODO)
 
 - [ ] ~~修复设置页功能空壳~~ ✅ 已完成
-- [ ] 真机相机功能修复（无法唤醒相机 + 页面标签混乱）
+- [x] ~~真机相机功能修复（无法唤醒相机 + 页面标签混乱）~~ ✅ 已完成 (cdbfaac)
 - [ ] 真机验证 SQLite 数据库功能
 - [ ] 实现 `main.dart` 中 Native 平台的 `ItemRepository` 初始化
 - [ ] 添加单元测试
@@ -289,6 +328,7 @@
 | 2026-07-05 | emulator-test | ✅ 通过 | adb 自动化测试：搜索+添加页双 Bug 修复确认 |
 | 2026-07-05 | ui-v2-rewrite | ✅ 通过 | 原型对齐 UI 全量重写，3页面模拟器截图验证通过 |
 | 2026-07-05 | fix-overflow+settings | ✅ 通过 | 卡片溢出修复 + 设置页8项功能实现，3个弹窗模拟器验证通过 |
+| 2026-07-05 | fix-k80-camera+layout | ✅ 通过 | 红米K80真机相机权限+UI重叠修复，模拟器编译部署验证通过 (cdbfaac) |
 
 ---
 

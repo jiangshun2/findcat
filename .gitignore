@@ -1,0 +1,84 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+# Flutter/Android 补全 .gitignore 条目
+
+# Android keystore（签名密钥，绝对不能提交）
+*.jks
+*.keystore
+
+# Google Services JSON（如启用 Firebase）
+google-services.json
+GoogleService-Info.plist
+
+# Env / 本地配置
+.env
+.local
+
+# Windows 桌面构建产物
+/windows/flutter/ephemeral/
+/windows/runner/Debug/
+/windows/runner/Release/
+
+# macOS
+*.symlinks
+**/Pods/
+**/Podfile.lock
+
+# Linux
+/linux/flutter/ephemeral/
+
+# Web
+/build/web/
+
+# IDE
+.vscode/settings.json
+.idea/workspace.xml
+*.swp
+*~
+
+# OS
+Thumbs.db
+Desktop.ini

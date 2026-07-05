@@ -1,0 +1,71 @@
+name: findit
+description: FindIt - 物品位置记忆助手，拍照记录物品位置，快速找回
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # 状态管理
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+  
+  # 路由
+  go_router: ^14.8.1
+  
+  # 数据库 (SQLite + FTS5 全文搜索)
+  drift: ^2.25.1
+  drift_flutter: ^0.2.4
+  sqlite3_flutter_libs: ^0.5.30
+  
+  # 文件路径
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  
+  # 相机
+  camera: ^0.11.1
+  
+  # 图片处理
+  image: ^4.5.3
+  
+  # 权限
+  permission_handler: ^11.3.1
+  
+  # 主题
+  flex_color_scheme: ^8.1.0
+  
+  # 本地通知
+  flutter_local_notifications: ^18.0.1
+  
+  # 国际化
+  intl: ^0.19.0
+  
+  # JSON 序列化
+  json_annotation: ^4.9.0
+  freezed_annotation: ^2.4.4
+  
+  # 工具
+  uuid: ^4.5.1
+  share_plus: ^10.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  
+  # 代码生成
+  build_runner: ^2.4.14
+  drift_dev: ^2.25.0
+  riverpod_generator: ^2.6.3
+  json_serializable: ^6.9.3
+  freezed: ^2.5.8
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/

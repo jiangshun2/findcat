@@ -294,7 +294,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         crossAxisCount: 2,
         mainAxisSpacing: 14,
         crossAxisSpacing: 14,
-        childAspectRatio: 0.72, // 照片正方形 + 信息区
+        childAspectRatio: 0.68, // 照片 + 信息区，Expanded 自适应
       ),
       itemCount: items.length,
       itemBuilder: (context, index) => ItemCard(item: items[index]),

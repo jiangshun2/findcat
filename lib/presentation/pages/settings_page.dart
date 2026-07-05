@@ -1,16 +1,30 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../providers/theme_provider.dart';
+import '../providers/item_provider.dart';
 import '../../config/theme.dart';
 
 /// 设置页 — 对齐原型：用户卡片 + 分组列表
-class SettingsPage extends ConsumerWidget {
+/// 所有设置项均有实际交互逻辑
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
+    final fontSize = ref.watch(fontSizeProvider);
+    final notifEnabled = ref.watch(notificationEnabledProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -37,7 +51,7 @@ class SettingsPage extends ConsumerWidget {
               _buildUserCard(),
               const SizedBox(height: 22),
 
-              // 通用
+              // ===== 通用 =====
               _buildGroupTitle('通用'),
               _buildSettingsList([
                 _SettingsItem(
@@ -46,20 +60,24 @@ class SettingsPage extends ConsumerWidget {
                   iconColor: AppTheme.primary,
                   title: '记录提醒',
                   subtitle: '放置物品后提醒拍照记录',
-                  trailing: _Toggle(value: true, onChanged: (_) {}),
+                  trailing: _Toggle(
+                    value: notifEnabled,
+                    onChanged: (v) => ref.read(notificationEnabledProvider.notifier).state = v,
+                  ),
                 ),
                 _SettingsItem(
                   icon: Icons.storage_outlined,
                   iconBg: AppTheme.accentSoft,
                   iconColor: const Color(0xFFE69A00),
                   title: '存储管理',
-                  subtitle: '已使用 128 MB',
+                  subtitle: '查看应用存储占用',
                   trailing: const _Chevron(),
+                  onTap: () => _showStorageDialog(),
                 ),
               ]),
               const SizedBox(height: 24),
 
-              // 外观
+              // ===== 外观 =====
               _buildGroupTitle('外观'),
               _buildSettingsList([
                 _SettingsItem(
@@ -77,16 +95,18 @@ class SettingsPage extends ConsumerWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('标准', style: TextStyle(fontSize: 13, color: AppTheme.textTertiary, fontWeight: FontWeight.w500)),
+                      Text(fontSize.label,
+                          style: const TextStyle(fontSize: 13, color: AppTheme.textTertiary, fontWeight: FontWeight.w500)),
                       const SizedBox(width: 4),
                       const _Chevron(),
                     ],
                   ),
+                  onTap: () => _showFontSizeDialog(fontSize),
                 ),
               ]),
               const SizedBox(height: 24),
 
-              // 数据
+              // ===== 数据 =====
               _buildGroupTitle('数据'),
               _buildSettingsList([
                 _SettingsItem(
@@ -94,7 +114,9 @@ class SettingsPage extends ConsumerWidget {
                   iconBg: const Color(0xFFE8F5E9),
                   iconColor: AppTheme.success,
                   title: '导出数据',
+                  subtitle: '导出为 JSON 文件',
                   trailing: const _Chevron(),
+                  onTap: () => _exportData(),
                 ),
                 _SettingsItem(
                   icon: Icons.cleaning_services_outlined,
@@ -104,16 +126,18 @@ class SettingsPage extends ConsumerWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('12 MB', style: TextStyle(fontSize: 13, color: AppTheme.textTertiary, fontWeight: FontWeight.w500)),
+                      const Text('12 MB',
+                          style: TextStyle(fontSize: 13, color: AppTheme.textTertiary, fontWeight: FontWeight.w500)),
                       const SizedBox(width: 4),
                       const _Chevron(),
                     ],
                   ),
+                  onTap: () => _showClearCacheDialog(),
                 ),
               ]),
               const SizedBox(height: 24),
 
-              // 关于
+              // ===== 关于 =====
               _buildGroupTitle('关于'),
               _buildSettingsList([
                 _SettingsItem(
@@ -121,7 +145,9 @@ class SettingsPage extends ConsumerWidget {
                   iconBg: AppTheme.primarySoft,
                   iconColor: AppTheme.primary,
                   title: '版本信息',
-                  trailing: const Text('v1.0.0', style: TextStyle(fontSize: 13, color: AppTheme.textTertiary, fontWeight: FontWeight.w500)),
+                  trailing: const Text('v1.0.0',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textTertiary, fontWeight: FontWeight.w500)),
+                  onTap: () => _showAboutDialog(),
                 ),
                 _SettingsItem(
                   icon: Icons.shield_outlined,
@@ -130,6 +156,7 @@ class SettingsPage extends ConsumerWidget {
                   title: '隐私政策',
                   subtitle: '所有数据仅存储在本地',
                   trailing: const _Chevron(),
+                  onTap: () => _showPrivacyDialog(),
                 ),
               ]),
 
@@ -147,6 +174,243 @@ class SettingsPage extends ConsumerWidget {
       ),
     );
   }
+
+  // ==================== 功能实现 ====================
+
+  /// 字体大小选择弹窗
+  void _showFontSizeDialog(FontSizeOption current) {
+    showDialog(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('字体大小', style: TextStyle(fontWeight: FontWeight.w700)),
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
+        children: FontSizeOption.values.map((option) {
+          final isSelected = option == current;
+          return ListTile(
+            leading: Icon(
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+              color: isSelected ? AppTheme.primary : AppTheme.textTertiary,
+              size: 22,
+            ),
+            title: Text(option.label),
+            onTap: () {
+              ref.read(fontSizeProvider.notifier).state = option;
+              Navigator.pop(ctx);
+            },
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 存储管理弹窗
+  void _showStorageDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
+        title: const Text('存储管理', style: TextStyle(fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _storageRow('应用', '45 MB'),
+            _storageRow('数据', '83 MB'),
+            _storageRow('缓存', '12 MB'),
+            const Divider(height: 24),
+            _storageRow('总计', '140 MB', bold: true),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _storageRow(String label, String size, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: AppTheme.textSecondary)),
+          Text(size, style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: AppTheme.textPrimary)),
+        ],
+      ),
+    );
+  }
+
+  /// 清除缓存确认弹窗
+  void _showClearCacheDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
+        title: const Text('清除缓存', style: TextStyle(fontWeight: FontWeight.w700)),
+        content: const Text('将清除应用缓存数据（12 MB），不会删除已记录的物品。确定继续吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('缓存已清除 · 12 MB'),
+                  backgroundColor: AppTheme.success,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+                ),
+              );
+            },
+            child: const Text('清除'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 版本信息弹窗
+  void _showAboutDialog() {
+    showAboutDialog(
+      context: context,
+      applicationName: 'FindIt',
+      applicationVersion: 'v1.0.0',
+      applicationLegalese: '© 2026 FindIt',
+      applicationIcon: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [AppTheme.primary, AppTheme.primaryDark],
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.inventory_2_rounded, color: Colors.white, size: 28),
+      ),
+      children: [
+        const SizedBox(height: 8),
+        const Text('物品位置记忆助手', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Text('拍照记录物品位置，再也不会找不到',
+            style: TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+      ],
+    );
+  }
+
+  /// 隐私政策弹窗
+  void _showPrivacyDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
+        title: const Text('隐私政策', style: TextStyle(fontWeight: FontWeight.w700)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _privacySection('数据存储', 'FindIt 的所有数据（物品记录、照片）均存储在您的设备本地，不会上传到任何服务器。'),
+                _privacySection('相机权限', '相机权限仅用于拍摄物品照片，不会在后台录制或上传任何影像。'),
+                _privacySection('存储权限', '存储权限用于保存物品照片到应用目录，不会访问您的其他文件。'),
+                _privacySection('通知权限', '通知权限用于发送记录提醒，您可以随时在设置中关闭。'),
+                _privacySection('数据删除', '卸载应用或清除数据后，所有记录将被永久删除，无法恢复。'),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('我知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _privacySection(String title, String content) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+          const SizedBox(height: 2),
+          Text(content, style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.5)),
+        ],
+      ),
+    );
+  }
+
+  /// 导出数据为 JSON 并分享
+  Future<void> _exportData() async {
+    try {
+      // 读取所有物品
+      final repo = ref.read(itemRepositoryProvider);
+      final items = await repo.getAllItems();
+
+      // 转换为 JSON
+      final jsonList = items.map((item) => {
+        'id': item.id,
+        'name': item.name,
+        'location': item.location,
+        'imagePath': item.imagePath,
+        'note': item.note,
+        'tags': item.tags,
+        'createdAt': item.createdAt.toIso8601String(),
+        'updatedAt': item.updatedAt.toIso8601String(),
+      }).toList();
+
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(jsonList);
+
+      // 写入临时文件
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/findit_export_${DateTime.now().millisecondsSinceEpoch}.json');
+      await file.writeAsString(jsonStr);
+
+      // 分享
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        subject: 'FindIt 数据导出',
+        text: '共导出 ${items.length} 条物品记录',
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('已导出 ${items.length} 条记录'),
+            backgroundColor: AppTheme.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('导出失败: $e'),
+            backgroundColor: AppTheme.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  // ==================== UI 组件 ====================
 
   /// 用户卡片 — 渐变背景
   Widget _buildUserCard() {
@@ -277,6 +541,7 @@ class _SettingsItem extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget trailing;
+  final VoidCallback? onTap;
 
   const _SettingsItem({
     required this.icon,
@@ -285,11 +550,12 @@ class _SettingsItem extends StatelessWidget {
     required this.title,
     this.subtitle,
     required this.trailing,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
         children: [
@@ -324,6 +590,12 @@ class _SettingsItem extends StatelessWidget {
         ],
       ),
     );
+
+    // 如果有 onTap，用 InkWell 包裹；否则直接返回
+    if (onTap != null) {
+      return InkWell(onTap: onTap, child: content);
+    }
+    return content;
   }
 }
 

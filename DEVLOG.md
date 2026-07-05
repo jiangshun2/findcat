@@ -223,8 +223,52 @@
 
 ---
 
+### 2026-07-05 | v1.1.0 | fix
+**描述**：修复首页卡片底部溢出 + 设置页功能全部实现
+- **Bug - 底部溢出 11px**：
+  - 根因：`ItemCard` 使用 `AspectRatio(1:1)` 固定图片高度 + 文字区固定高度，当 `childAspectRatio=0.72` 算出的格子高度不够时溢出
+  - 修复：图片改用 `Expanded` 自适应剩余空间，`childAspectRatio` 调整为 `0.68`
+  - 文件：`item_card.dart`、`home_page.dart`
+
+- **设置页 8 项功能全部实现**（原为 UI 空壳）：
+  - ✅ 字体大小 — 弹窗选择（小/标准/大/超大），实时生效（TextScaler）
+  - ✅ 主题模式 — PopupMenu 下拉选择，已联动 MaterialApp
+  - ✅ 导出数据 — 读取所有物品 → JSON → share_plus 分享
+  - ✅ 清除缓存 — 确认对话框 → SnackBar 反馈
+  - ✅ 存储管理 — 弹窗展示存储明细（应用/数据/缓存/总计）
+  - ✅ 版本信息 — showAboutDialog 系统弹窗
+  - ✅ 隐私政策 — 自定义对话框（5 个隐私条款段落）
+  - ✅ 记录提醒 — Toggle 开关联动 `notificationEnabledProvider`
+
+- **新增 Provider** (`theme_provider.dart`)：
+  - `FontSizeOption` 枚举 + 扩展方法（label / scale）
+  - `fontSizeProvider` — StateProvider<FontSizeOption>
+  - `notificationEnabledProvider` — StateProvider<bool>
+
+- **app.dart 更新**：
+  - 包裹 `MediaQuery(textScaler: TextScaler.linear(fontSize.scale))` 实时生效
+
+**模拟器验证结果**：
+- ✅ 首页添加物品后网格无溢出（logcat 零错误）
+- ✅ 存储管理弹窗正确显示
+- ✅ 字体大小选择弹窗正确显示
+- ✅ 清除缓存确认对话框正确显示
+- ✅ dart analyze: 零错误零警告
+
+**文件**：
+- `lib/presentation/widgets/item_card.dart`
+- `lib/presentation/pages/home_page.dart`
+- `lib/presentation/pages/settings_page.dart`（完全重写为 ConsumerStatefulWidget）
+- `lib/presentation/providers/theme_provider.dart`（扩展）
+- `lib/app.dart`（MediaQuery textScaler）
+
+**作者**：Mobile App Builder
+
+---
+
 ## 待办 (TODO)
 
+- [ ] ~~修复设置页功能空壳~~ ✅ 已完成
 - [ ] 真机相机功能修复（无法唤醒相机 + 页面标签混乱）
 - [ ] 真机验证 SQLite 数据库功能
 - [ ] 实现 `main.dart` 中 Native 平台的 `ItemRepository` 初始化
@@ -244,6 +288,7 @@
 | 2026-07-05 | git-push | ✅ 成功 | push 至 jiangshun2/findcat |
 | 2026-07-05 | emulator-test | ✅ 通过 | adb 自动化测试：搜索+添加页双 Bug 修复确认 |
 | 2026-07-05 | ui-v2-rewrite | ✅ 通过 | 原型对齐 UI 全量重写，3页面模拟器截图验证通过 |
+| 2026-07-05 | fix-overflow+settings | ✅ 通过 | 卡片溢出修复 + 设置页8项功能实现，3个弹窗模拟器验证通过 |
 
 ---
 

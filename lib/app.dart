@@ -11,19 +11,25 @@ class FindItApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final fontSize = ref.watch(fontSizeProvider);
     final router = ref.watch(routerProvider);
 
-    return MaterialApp.router(
-      title: 'FindIt',
-      debugShowCheckedModeBanner: false,
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(fontSize.scale),
+      ),
+      child: MaterialApp.router(
+        title: 'FindIt',
+        debugShowCheckedModeBanner: false,
 
-      // 主题
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
+        // 主题
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
 
-      // 路由
-      routerConfig: router,
+        // 路由
+        routerConfig: router,
+      ),
     );
   }
 }

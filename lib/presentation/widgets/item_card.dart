@@ -7,7 +7,7 @@ import '../../config/routes.dart';
 import '../widgets/cross_platform_image.dart';
 
 /// 物品网格卡片 — 对齐原型设计
-/// 上方正方形照片 + 下方名称/位置/时间
+/// 上方照片(自适应) + 下方名称/位置/时间
 class ItemCard extends StatelessWidget {
   final Item item;
 
@@ -27,11 +27,9 @@ class ItemCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            // 正方形照片
-            AspectRatio(
-              aspectRatio: 1,
+            // 照片 — 用 Expanded 自适应剩余空间，避免溢出
+            Expanded(
               child: Hero(
                 tag: 'item_image_${item.id}',
                 child: CrossPlatformImage(
@@ -42,11 +40,12 @@ class ItemCard extends StatelessWidget {
                 ),
               ),
             ),
-            // 信息区
+            // 信息区 — 固定高度，不参与溢出计算
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   // 名称
                   Text(

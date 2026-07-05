@@ -50,7 +50,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             onPressed: () {
               showSearch(
                 context: context,
-                delegate: _ItemSearchDelegate(ref: ref),
+                delegate: _ItemSearchDelegate(),
               );
             },
           ),
@@ -116,23 +116,24 @@ class _HomePageState extends ConsumerState<HomePage> {
 
 /// 搜索代理
 class _ItemSearchDelegate extends SearchDelegate<String> {
-  final WidgetRef ref;
-
-  _ItemSearchDelegate({required this.ref});
+  _ItemSearchDelegate();
 
   @override
   String get searchFieldLabel => '搜索物品名称、位置...';
 
   @override
   ThemeData appBarTheme(BuildContext context) {
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
     return Theme.of(context).copyWith(
       appBarTheme: AppBarTheme(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: scaffoldBg,
         elevation: 0,
+        titleTextStyle: Theme.of(context).textTheme.titleLarge,
       ),
       inputDecorationTheme: InputDecorationTheme(
         border: InputBorder.none,
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        hintStyle: TextStyle(color: onSurfaceVariant),
       ),
     );
   }
@@ -158,7 +159,7 @@ class _ItemSearchDelegate extends SearchDelegate<String> {
 
   @override
   Widget buildResults(BuildContext context) {
-    return _buildSearchResults();
+    return _buildSearchContent(context);
   }
 
   @override
@@ -166,16 +167,19 @@ class _ItemSearchDelegate extends SearchDelegate<String> {
     if (query.isEmpty) {
       return const SizedBox.shrink();
     }
-    return _buildSearchResults();
+    return _buildSearchContent(context);
   }
 
-  Widget _buildSearchResults() {
+  Widget _buildSearchContent(BuildContext context) {
     if (query.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final service = ref.read(itemServiceProvider);
+    // 通过 context 读取 provider，不持有外部 ref
+    final service = ProviderScope.containerOf(context).read(itemServiceProvider);
+
     return FutureBuilder<List<Item>>(
+      key: ValueKey(query),
       future: service.searchItems(query),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -185,13 +189,14 @@ class _ItemSearchDelegate extends SearchDelegate<String> {
         final results = snapshot.data ?? [];
 
         if (results.isEmpty) {
+          final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.search_off_rounded, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant.withAlpha(100)),
+                Icon(Icons.search_off_rounded, size: 64, color: onSurfaceVariant.withAlpha(100)),
                 const SizedBox(height: 16),
-                Text('没有找到 "$query" 相关物品', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text('没有找到 "$query" 相关物品', style: TextStyle(color: onSurfaceVariant)),
               ],
             ),
           );
@@ -202,6 +207,7 @@ class _ItemSearchDelegate extends SearchDelegate<String> {
           itemCount: results.length,
           itemBuilder: (context, index) {
             final item = results[index];
+            final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
             return ListTile(
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppTheme.spacingMd,
@@ -221,8 +227,8 @@ class _ItemSearchDelegate extends SearchDelegate<String> {
                 ),
               ),
               title: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(item.location, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              trailing: Text(item.formattedDate, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              subtitle: Text(item.location, style: TextStyle(color: onSurfaceVariant)),
+              trailing: Text(item.formattedDate, style: TextStyle(fontSize: 12, color: onSurfaceVariant)),
               onTap: () {
                 close(context, '');
                 context.push(AppRoutes.itemDetailPath(item.id));

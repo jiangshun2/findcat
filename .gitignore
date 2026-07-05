@@ -82,3 +82,6 @@ GoogleService-Info.plist
 # OS
 Thumbs.db
 Desktop.ini
+
+# 测试截图
+emu_*.png

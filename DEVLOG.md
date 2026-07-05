@@ -90,8 +90,68 @@
 
 ---
 
+### 2026-07-05 | v1.0.0 | fix
+**描述**：修复反复点击搜索按钮触发 `_owner != null` 断言错误
+- 根因：`_ItemSearchDelegate` 持有外部 `WidgetRef`，关闭搜索后 ref 所属 State 已 dispose
+- 修复：移除构造函数中的 `ref` 参数，改为在 `buildSearchContent` 内通过 `ProviderScope.containerOf(context)` 读取 provider
+- 同步移除 `home_page.dart` 中 `showSearch` 调用处的 `ref: ref` 参数
+
+**文件**：
+- `lib/presentation/pages/home_page.dart`
+
+**作者**：Mobile App Builder
+
+---
+
+### 2026-07-05 | v1.0.0 | chore
+**描述**：Git 仓库推送 GitHub
+- 添加 remote：`https://github.com/jiangshun2/findcat.git`
+- 首次 push 成功（commit `6725ff4`）
+
+**作者**：jiangshun
+
+---
+
+### 2026-07-05 | v1.0.0 | chore
+**描述**：Android 模拟器搭建完成
+- 安装 `emulator`（v36.6.11）和 `system-images;android-34;google_apis;x86_64`
+- 创建 AVD `FindIt_Emulator`（API 34，medium_phone）
+- 成功在模拟器上运行 Debug APK
+
+**作者**：Mobile App Builder
+
+---
+
+### 2026-07-05 | v1.0.0 | fix
+**描述**：修复添加物品页面白屏 + 搜索断言错误（模拟器验证通过）
+- **Bug 1 - 白屏**：`add_item_page.dart` 重写
+  - 根因：原代码缺少 `resizeToAvoidBottomInset = false`，软键盘弹出导致布局溢出崩溃
+  - 修复：完全重写 `AddItemPage`，使用 `SingleChildScrollView` + 正确的 `Form` 结构
+  - 新增独立 `_TagInputField` 组件避免 State 混乱
+  - 相机区域用 `GestureDetector` + `Container` 替代原来的条件渲染
+- **Bug 2 - 搜索断言**：`home_page.dart` 的 `_ItemSearchDelegate`
+  - 根因：持有外部 `WidgetRef ref`，dispose 后继续使用触发 `_owner != null`
+  - 修复：移除 `ref` 参数，改用 `ProviderScope.containerOf(context)` 在内部读取
+
+**模拟器验证结果（adb 自动化测试）**：
+- ✅ 主页正常渲染（空状态提示、标题栏、FAB）
+- ✅ 搜索页面正常弹出和关闭
+- ✅ 反复点击搜索按钮 3 次 — 零崩溃、零断言错误
+- ✅ 添加物品页面完整显示（拍照区、名称/位置/标签输入框、备注）
+- ✅ 软键盘弹出后布局正常
+- ✅ logcat 无 Flutter 级别错误
+
+**文件**：
+- `lib/presentation/pages/add_item_page.dart`（完全重写）
+- `lib/presentation/pages/home_page.dart`（搜索代理修复）
+
+**作者**：Mobile App Builder
+
+---
+
 ## 待办 (TODO)
 
+- [ ] 真机相机功能修复（无法唤醒相机 + 页面标签混乱）
 - [ ] 真机验证 SQLite 数据库功能
 - [ ] 实现 `main.dart` 中 Native 平台的 `ItemRepository` 初始化
 - [ ] 添加单元测试
@@ -105,8 +165,10 @@
 | 日期 | 构建类型 | 结果 | 备注 |
 |------|----------|------|------|
 | 2026-07-05 | web-release | ✅ 成功 | Python HTTP Server 预览 |
-| 2026-07-05 | apk-release | ⏳ 待验证 | desugaring 修复后待重测 |
-| 2026-07-05 | windows | ⏳ 待验证 | 模拟器下载中 |
+| 2026-07-05 | apk-debug | ✅ 成功 | Bug 修复后构建+安装验证 |
+| 2026-07-05 | emulator-run | ✅ 成功 | FindIt_Emulator API 34 上运行 |
+| 2026-07-05 | git-push | ✅ 成功 | push 至 jiangshun2/findcat |
+| 2026-07-05 | emulator-test | ✅ 通过 | adb 自动化测试：搜索+添加页双 Bug 修复确认 |
 
 ---
 
